@@ -1,0 +1,296 @@
+Pr is a process programming language with constraints and inference rules.
+Below is an example of a Pr program.
+
+PROGRAM program1
+   VARIABLES
+      engine:{on, off}, door:{open, closed}, motion: {up,down,stop},
+      current_floor:{0,1,2,3,4}, selected_floor:{0,1,2,3,4};
+   CONSTRAINTS
+            1: engine == off implies (door == open and motion == stop);
+            2: engine == on implies door == closed;
+            3: engine == on implies (motion == up or motion == down);
+            4: current_floor != selected_floor implies (engine == on and door == closed);
+            5: current_floor == selected_floor implies (engine == off and door == open);
+            6: current_floor < selected_floor implies motion == up;
+            7: current_floor > selected_floor implies motion == down;
+   RULES
+            if (current_floor < selected_floor and motion == up) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;};
+            if (current_floor > selected_floor and motion == down) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;};
+   PROCESS
+       1: engine = off; door = open; motion = stop;                  //location 1
+       2: check({1});                                                //location 2
+       3: current_floor = 0; selected_floor = 4; door = closed;
+          engine = on; motion = up;                                  //location 3
+       4: check({2,3,6});                                            //location 4
+       5: wait (current_floor == selected_floor);                    //location 5
+       6: check({1,5});                                              //location 6
+
+
+A Pr program consists of 4 sections: (a) variable declaration, (b) a set of constraints in the
+form of logical implications, (c) a set of if-then rules, and (d) a description of a sequential
+process.
+
+Each variable declared in the program takes values from a finite set of numbers or symbols.
+The declaration does not assign any default value to declared variables.
+
+By state we refer to the values associated to the program variables at that location.
+For instance, [(engine,off), (door,open), (motion,stop)]
+
+Since a variable can have no assigned value (no value), the logic adopted in Pr is tri-valued;
+that is, a logical formula or condition can take one of the following three values: (a) true,
+(b) false, or (c) unknown.
+
+The truth tables for logical relations considering the lack of value are shown below:
+
+                        x == no value = unknown
+                        no value == x = unknown
+                        no value == no value = unknown
+                        x != no value = unknown
+                        no value != x = unknown
+                        no value != no value = unknown
+                        x > no value = unknown
+                        no value > x = unknown
+                        no value > no value = unknown
+                        x < no value = unknown
+                        no value < x = unknown
+                        no value < no value = unknown
+
+The truth tables for logical operations considering unknown values are shown below:
+
+                        NOT unknown = unknown
+                        true AND unknown = unknown
+                        false AND unknown = false
+                        unknown AND true = unknown
+                        false AND unknown = false
+                        unknown AND unknown = unknown
+                        true OR unknown = true
+                        false OR unknown = unknown
+                        unknown OR true = true
+                        false OR unknown = unknown
+                        unknown OR unknown = unknown
+                        true implies unknown = unknown
+                        false implies unknown = true
+                        unknown implies true = true
+                        false implies unknown = true
+                        unknown implies unknown = unknown
+
+The Pr constraint takes the form of a logical implication and is identified by a number for
+easy referencing.
+
+The Pr rule takes the form of an if-then expression where the if-part is a logical formula
+or condition and the then-part is a set of assignments.
+
+A rule is said to be enabled at an state if its if-part is true in that state.
+For example, the following rules are enabled:
+   if (engine==off) then {engine=on; motion=up}
+   if (engine==off) then {engine=on; motion=down}
+at the state: [(engine,off), (door,no value), (motion,no value)]
+
+Every enabled rule causes a state change due to the occurrence of assignments in
+its then-part. For example, the rule: if (engine==off) then {engine=on; motion=up}
+causes a state change in [(engine,off), (door,no value), (motion,no value)] resulting
+a new state [(engine,on), (door,no value), (motion,up)]
+
+The program state at a particular location of its process is the set of all possible states
+generated at that location by applying all permutations of the enabled rules. Each permutation
+generates an state component.
+For instance, from the state: [(engine,off), (door,no value), (motion,no value)]
+and the set of rules:
+     if (engine==off) then {engine=on; motion=up}
+     if (engine==off) then {engine=on; motion=down}
+     if (engine==on) then {engine=off;}
+
+We can see that the first and second rules are enabled and third one is not.
+
+Two permutations of the enabled rules are then possible:
+   permutation1 = first rule and then second rule
+   permutation2 = second rule and then first rule
+
+Each permutation generates an state component:
+   component1 = [(engine,on), (door,no value), (motion,up)]
+   component2 = [(engine,on), (door,no value), (motion,down)]
+
+Finally, the resulting program state generated from such components is:
+   state = [[(engine,on), (door,no value), (motion,up)],
+           [(engine,on), (door,no value), (motion,down)]]
+
+The process Pr consists of a sequence of locations. The location can define either a set
+of assignments or the checking of a set of constraints or the waiting for the satisfaction of
+a condition on a program state.
+
+An assignment associates a value to a variable. It is the resource of Pr for updating
+the program state. For example, current_floor = 0;
+
+The check instruction is an operation that doesn't alter the program state; it only observes
+whether the constraints given as parameters are satisfied by the program state.
+For example, assuming the constraint:
+     1: engine==on implies motion==up or motion==down
+and state st = [[(engine,on), (door,no value), (motion,up)],
+                 [(engine,on), (door,no value), (motion,down)]]
+the instruction check({1}) is satisfied at st because it is true in each component of st.
+
+The wait instruction involves a waiting until the program state satisfies the condition given
+as parameter.
+For example, wait(motion == up); represents a non-terminating waiting at
+state =  [[(engine,on), (door,no value), (motion,up)],
+          [(engine,on), (door,no value), (motion,down)]]
+because, motion == up is not satisfied by the second state component.
+However, wait(motion != stop); represents a terminating waiting because it is satisfied by
+all component states.
+
+A program Pr is terminating if its process is terminating. A process is terminating if all its
+waiting instructions are terminating.
+A program Pr is inconsistent if its process is inconsistent. A process is inconsistent if any of
+its checks are not satisfied (false or unknown).
+
+The following example shows an inconsistent and non-terminating program.
+
+PROGRAM program2
+   VARIABLES
+      engine:{on, off}, door:{open, closed}, motion: {up,down,stop},
+      current_floor:{0,1,2,3,4}, selected_floor:{0,1,2,3,4};
+   CONSTRAINTS
+            1: engine == off implies (door == open and motion == stop);
+            2: engine == on implies door == closed;
+            3: engine == on implies (motion == up or motion == down);
+            4: current_floor != selected_floor implies (engine == on and door == closed);
+            5: current_floor == selected_floor implies (engine == off and door == open);
+            6: current_floor < selected_floor implies motion == up;
+            7: current_floor > selected_floor implies motion == down;
+   RULES
+            if (current_floor < selected_floor and motion == up) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;};
+            if (current_floor > selected_floor and motion == down) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;};
+   PROCESS
+       1: check({1});                                //inconsistent
+       2: engine = off; door = open; motion = stop;
+       3: current_floor = 0; selected_floor = 4; door = closed; engine = on; motion = down;
+       4: check({2,3});
+       5: wait (current_floor == selected_floor);   //non-terminating
+       6: check({1,5});
+
+
+---------------------------------------------------------------------------------------------------
+Construct an Antlr/Java v4 visitor for a semantic analyzer capable of deciding whether a
+Pr program is (a) terminating and (b) inconsistent.
+--------------------------------------------------------------------------------------------------
+
+The solution must consider the following relevant design decisions:
+
+   	 DECISIONS
+     ----------
+
+     (1) A set of 3 memories are needed in order to collect information for making inferences
+     about program consistency and termination.
+
+     A memory for storing program states.
+     For instance:
+        state = [(engine,off), (door,open), (motion,stop),
+                 (current_floor,no value), (selected_floor,no value)]
+
+    A memory for storing constraints. For instance:
+
+                  id  |      constraints
+                --------------------------------------------------------------------
+                  1   |    engine == off implies (door == open and motion == stop)
+                  ------------------------------------------------------------------
+                  2   |    engine == on implies door == closed
+                  ------------------------------------------------------------------
+                  3   |    engine == on implies (motion == up or motion == down)
+                  ------------------------------------------------------------------
+                  4   |    current_floor != selected_floor implies (engine == on and
+                      |    door == closed)
+                  ------------------------------------------------------------------
+
+    A memory for storing rules. For instance:
+
+                   rules
+        ------------------------------------------------------------------------
+          if (current_floor < selected_floor and motion == up) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;}
+        ------------------------------------------------------------------------
+          if (current_floor > selected_floor and motion == down) then
+                         {current_floor = selected_floor; engine = off; door = open; motion = stop;}
+        --------------------------------------------------------------------------------------------
+
+     (2) Reaching a process location containing assignments entails the update of the program
+     state. This update is done by storing the assigned values to the corresponding variables and
+     then to apply the enabled rules for generating the new program state. This application of the
+     rules is not based on a fix-point semantics.
+     For instance, the assignments:  current_floor = 0; selected_floor = 4;
+     door = closed; engine = on; motion = down;
+     applied to    state = [[(engine,off), (door,open), (motion,stop),
+                             (current_floor,no value), (selected_floor,no value)]]
+     produces a new program state [[(engine,on), (door,open), (motion,down),
+                                    (current_floor,0), (selected_floor,4)]]
+     After applying the enabled rules in program1 to this new state, in fact no rules
+     are enabled, we can reach the definite state:
+                 state = [[(engine,on), (door,open), (motion,down),
+                           (current_floor,0), (selected_floor,4)]]
+
+     (3) Reaching a process location containing a check entails the checking of the
+     constraints given as parameters on the current program state. For instance, the
+     checking of the constraints:
+                 2: engine == on implies door == closed;
+                 3: engine == off implies motion == stop;
+     (i.e. check(2,3)) on
+                 program state = [[(engine,off),(door,closed),(motion,down),
+                                   (current_floor,0),(selected_floor,4)]]
+
+          produces the result: true for constraint 2 and false for constraint 3.
+
+
+     (4) Reaching a process location containing a waiting entails to check whether
+     the waiting condition is satisfied by the current program state. For example,
+     the instruction wait (current_floor == selected_floor) represents a
+     non-terminating waiting at a current
+     state = [[(engine,on), (door,open), (motion,down),(current_floor,0), (selected_floor,4)]]
+
+---------------------------------------------------------------------------------------------------
+The visitor must be based on the following grammar:
+
+program : PROGRAM IDENT variables constraints rules process EOF;
+variables : VARIABLES decl_vars SEMICOLON;
+decl_var : IDENT COLON type;
+decl_vars : decl_var
+          | decl_var COMMA decl_vars
+          ;
+type: OPENBRACKET (values)? CLOSEBRACKET;
+values: numberValues | symbolValues;
+numberValues: NUMBER (COMMA numberValues)? ;
+symbolValues: IDENT (COMMA symbolValues)? ;
+constraints : CONSTRAINTS (constraint)*;
+constraint : NUMBER COLON formula IMPLIES formula SEMICOLON;
+rules: RULES (rl)*;
+rl: IF formula THEN actions SEMICOLON;
+term: NUMBER | IDENT;
+relation: term EQUAL term
+   | term DISTINCT term
+   | term GREATERTHAN term
+   | term LESSTHAN term
+   ;
+formula: relation
+   | NOT formula
+   | formula AND formula
+   | formula OR formula
+   | OPENPAREN formula CLOSEPAREN
+   ;
+process: PROCESS (location)*;
+location: NUMBER COLON instructions;
+instructions: assignments+
+            | check
+            | waiting;
+assignment: IDENT ASSIGN term SEMICOLON;
+actions: OPENBRACKET assignments CLOSEBRACKET;
+assignments: assignment (assignments)?;
+check: CHECK OPENPAREN constraint_refs CLOSEPAREN SEMICOLON;
+constraint_refs: OPENBRACKET numbers CLOSEBRACKET;
+numbers: NUMBER (COMMA numbers)?;
+waiting: WAIT OPENPAREN formula CLOSEPAREN SEMICOLON;
+
+------------------------------------------------------------------------------------------
+Finally, construct a reasoning containing the main design decisions in order to
+justify that the construction problem has been solved.

@@ -1,0 +1,123 @@
+Pr is a process programming language with constraints and inference.
+Below is an example of a Pr program.
+
+PROGRAM p1
+   VARIABLES
+      engine:{on, off}, door:{open, closed}, motion: {up,down,stop},
+      current_floor:{0,1,2,3,4}, selected_floor:{0,1,2,3,4};
+   CONSTRAINTS
+            1: engine == off implies (door == open and motion == stop);
+            2: engine == on implies door == closed;
+            3: engine == on implies (motion == up || motion == down);
+            4: current_floor != selected_floor implies (engine == on and door == closed);
+            5: current_floor == selected_floor implies (engine == off and door == open);
+            6: current_floor < selected_floor implies motion == up;
+            7: current_floor > selected_floor implies motion == down;
+   RULES
+            if (current_floor < selected_floor and motion == up) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;}
+            if (current_floor > selected_floor and motion == down) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;}
+   PROCESS
+       engine = off; door = open; motion = stop;                                           //localización 1
+       check({1});                                                                         //localización 2
+       current_floor = 0; selected_floor = 4; door = closed; engine = on; motion = up;     //localización 3
+       check({2,3,6});                                                                     //localización 4
+       wait (current_floor == selected_floor);                                             //localización 5
+       check({1,5});                                                                       //localización 6
+
+A Pr program consists of 4 sections: (a) variable declaration, (b) constraints in the form of
+logical implications, (c) rules, and (d) a description of a process.
+Each variable declared in the program takes values from a finite set of numbers or symbols.
+The declaration does not assign any default value.
+By state at a given location in a process we refer to the value of the variables at that location.
+In the example program, the state at location 1 is: engine = off; door = open; motion = stop;
+the variables current_floor and selected_floor have no value.
+Since a variable can have no assigned value (novalue), the logic adopted in Pr is tri-valued;
+that is, a logical formula can take one of the following three values: (a) true, (b) false, or
+(c) unknown.
+The truth tables for logical relations considering unknown values are shown below:
+                        x == novalue = unknown
+                        novalue == x = unknown
+                        novalue == novalue = unknown
+                        x != novalue = unknown
+                        novalue != x = unknown
+                        novalue != novalue = unknown
+                        x > novalue = unknown
+                        novalue > x = unknown
+                        novalue > novalue = unknown
+                        x < novalue = unknown
+                        novalue < x = unknown
+                        novalue < novalue = unknown
+
+The truth tables for logical operations considering unknown values are shown below:
+                        NOT unknown = unknown
+                        True AND unknown = unknown
+                        False AND unknown = false
+                        Unknown AND true = unknown
+                        False AND unknown = false
+                        Unknown AND unknown = unknown
+                        True OR unknown = true
+                        False OR unknown = unknown
+                        Unknown OR true = true
+                        False OR unknown = unknown
+                        Unknown OR unknown = unknown
+                        True implies unknown = unknown
+                        False implies unknown = true
+                        Unknown implies true = true
+                        False implies unknown = true
+                        Unknown implies unknown = unknown
+
+The constraint Pr takes the form of a logical implication and is identified by a number for
+easy referencing.
+The rule Pr consists of a logical formula as its antecedent (if) and a set of assignments
+as its consequent (then). The consequent describes a state change if the antecedent is true
+in the current state of the process.
+
+The process Pr consists of a sequence of instructions. Each instruction occurs at a
+process location. The instructions can be of three types: (a) assignment, (b) checking, and
+(c) waiting.
+An assignment associates a value with the assigned variable. For example, current_floor = 0;
+Checking is an operation that doesn't alter the state; it only observes whether the
+constraints given as parameters are met.
+For example, check({2,3}); at location 4 checks constraints 2 and 3 in the state corresponding
+to that location (i.e. current_floor = 0; selected_floor = 4; door = closed; engine = on;
+motion = up;). As we can see,both constraints are met.
+
+The wait instruction involves a wait until the condition given as a parameter is met by the state
+which results from applying program's rules.
+For example, wait(current_floor == selected_floor); at location 5 represents a terminating wait
+because, after applying rules, the resulting state is (current_floor = 4; selected_floor = 4;
+engine = off; door = open; motion = stop;) and, as we can see, the wait condition is satisfied.
+
+A program Pr is terminating if its process is terminating. A process is terminating if all its
+wait instructions are terminating.
+A program Pr is inconsistent if its process is inconsistent. A process is inconsistent if any of
+its checks are not met (false or unknown).
+
+The following example shows an inconsistent and non-terminating program.
+
+PROGRAM p2
+   VARIABLES
+      engine:{on, off}, door:{open, closed}, motion: {up,down,stop},
+      current_floor:{0,1,2,3,4}, selected_floor:{0,1,2,3,4};
+   CONSTRAINTS
+            1: engine == off implies (door == open and motion == stop);
+            2: engine == on implies door == closed;
+            3: engine == on implies (motion == up or motion == down);
+            4: current_floor != selected_floor implies (engine == on and door == closed);
+            5: current_floor == selected_floor implies (engine == off and door == open);
+            6: current_floor < selected_floor implies motion == up;
+            7: current_floor > selected_floor implies motion == down;
+   RULES
+            if (current_floor < selected_floor and motion == up) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;}
+            if (current_floor > selected_floor and motion == down) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;}
+   PROCESS
+       check({1});                                //inconsistent
+       engine = off; door = open; motion = stop;
+       current_floor = 0; selected_floor = 4; door = closed; engine = on; motion = down;
+       check({2,3});
+       wait (current_floor == selected_floor);   //non-terminating
+       check({1,5});

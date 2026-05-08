@@ -1,0 +1,24 @@
+PROGRAM program2
+   VARIABLES
+      engine:{on, off}, door:{open, closed}, motion: {up,down,stop},
+      current_floor:{0,1,2,3,4}, selected_floor:{0,1,2,3,4};
+   CONSTRAINTS
+            1: engine == off implies (door == open and motion == stop);
+            2: engine == on implies door == closed;
+            3: engine == on implies (motion == up or motion == down);
+            4: current_floor != selected_floor implies (engine == on and door == closed);
+            5: current_floor == selected_floor implies (engine == off and door == open);
+            6: current_floor < selected_floor implies motion == up;
+            7: current_floor > selected_floor implies motion == down;
+   RULES
+            if (current_floor < selected_floor and motion == up) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;};
+            if (current_floor > selected_floor and motion == down) then
+               {current_floor = selected_floor; engine = off; door = open; motion = stop;};
+   PROCESS
+       1: check({1});                                //inconsistent
+       2: engine = off; door = open; motion = stop;
+       3: current_floor = 0; selected_floor = 4; door = closed; engine = on; motion = down;
+       4: check({2,3});
+       5: wait (current_floor == selected_floor);   //non-terminating
+       6: check({1,5});

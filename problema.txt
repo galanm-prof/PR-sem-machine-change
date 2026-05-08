@@ -1,0 +1,111 @@
+Pr es un lenguaje de programación de procesos con restricciones e inferencias.
+Mostramos a continuación un ejemplo de programa Pr.
+
+PROGRAM p1
+
+   VARIABLES
+      engine:{on, off}, door:{open, closed}, motion: {up,down,stop}
+      current_floor:{0,1,2,3,4}, selected_floor:{0,1,2,3,4};
+
+   CONSTRAINTS
+            1: engine == off implies (door == open and motion == stop);
+            2: engine == on implies door == closed;
+            3: engine == on implies (motion == up || motion == down);
+            4: current_floor != selected_floor implies (engine == on and door == closed);
+            5: current_floor == selected_floor implies (engine == off and door == open);
+            6: current_floor < selected_floor implies motion == up;
+            7: current_floor > selected_floor implies motion == down;
+   INFERENCE
+            if (current_floor < selected_floor and motion == up) then eventually(current_floor == selected_floor);
+            if (current_floor > selected_floor and motion == down) then eventually(current_floor == selected_floor);
+   PROCESS
+       engine = off; door = open; motion = stop;                                           //localización 1
+       check({1});                                                                         //localización 2
+       current_floor = 0; selected_floor = 4; door = closed; engine = on; motion = up;     //localización 3
+       check({2,3});                                                                       //localización 4
+       wait (current_floor == selected_floor);                                             //localización 5
+       current_floor = 4; engine = off; door = open; motion = stop;                        //localización 6
+       check({1,5});                                                                       //localización 7
+
+Un programa Pr consta de 4 secciones: (a) declaración de variables, (b) restricciones en forma de
+implicaciones lógicas, (c) reglas de inferencias y (d) una descripción de un proceso.
+
+Cada variable declarada en el programa toma valores en un conjunto finito. La declaración no asigna ningún valor por defecto. 
+
+Dado que una variable puede no tener valor asignado, la lógica adoptada en Pr es tri-valuada, es decir, una fórmula lógica puede tomar 
+uno de los 3 valores siguientes: (a) cierto, (b) falso y (c) desconocido. 
+Las tablas de verdad con el valor desconocido se muestran a continuación: 
+
+                        NO desconocido = desconocido
+
+                        cierto Y desconocido = desconocido
+                        falso Y desconocido = falso
+                        desconocido Y cierto = desconocido
+                        falso Y desconocido = falso
+                        desconocido Y desconocido = desconocido
+                     
+                        cierto O desconocido = cierto
+                        falso O desconocido = desconocido
+                        desconocido O cierto = cierto
+                        falso O desconocido = desconocido
+                        desconocido O desconocido = desconocido
+
+                        cierto IMPLICA desconocido = desconocido
+                        falso IMPLICA desconocido = cierto
+                        desconocido IMPLICA cierto = cierto
+                        falso IMPLICA desconocido = cierto
+                        desconocido IMPLICA desconocido = desconocido
+
+La restricción Pr tiene forma de implicación lógica (implies) y está identificada por un número para poder referenciarla.
+       
+La regla de inferencia Pr tiene una fórmula lógica como antecedente (if) y otra como consecuente (then). El consecuente
+será cierto en el estado presente o en un estado futuro (eventually(...)) del proceso siempre que sea cierto su antecedente 
+en el estado presente. 
+
+El proceso Pr está formado por una secuencia de instrucciones. Cada instrucción ocupa una localización.
+Las instrucciones pueden ser de 3 tipos: (a) asignación, (b) chequeo y (c) espera.
+
+La asignación asocia un valor a la variable asignada. Por ejemplo, current_floor = 0; 
+Por estado de un proceso en una localización del mismo se entiende el valor de sus variables en dicha localización. En el programa de ejemplo,
+el estado en la localización 2 es:  engine = off; door = open; motion = stop; las variables current_floor y selected_floor no tienen valor.
+
+El chequeo es una operación que no altera el estado sólo observa el cumplimiento o no de las restricciones dadas como parámetro. Por ejemplo,
+check({2,3}); chequea las restricciones 2 y 3 en el estado correspondiente a localización 4: (current_floor = 0; selected_floor = 4; 
+door = closed; engine = on; motion = up;). Puede comprobarse que ambas restricciones se cumplen.
+
+La instrucción de espera supone una espera temporal hasta el cumplimiento de la condición dada como parámetro 
+bien en el estado actual o bien en un estado futuro inferido con las reglas de inferencia del programa.
+Por ejemplo, wait (current_floor == selected_floor); en localización 5 representa un espera terminante porque en el estado correspondiente a dicha 
+localización (current_floor = 0; selected_floor = 4; door = closed; engine = on; motion = up;) permite inferir eventually(current_floor == selected_floor).
+
+Un programa Pr es terminante si su proceso lo es. Un proceso es terminante si todas sus instrucciones de espera lo son. 
+Un programa Pr es inconsistente si su proceso lo es. Un proceso es inconsistente si alguno de sus chequeos no se cumple (falso o desconocido) 
+
+El siguiente ejemplo muestra un programa inconsistente y no terminante.
+
+PROGRAM p2
+
+   VARIABLES
+      engine:{on, off}, door:{open, closed}, motion: {up,down,stop}
+      current_floor:{0,1,2,3,4}, selected_floor:{0,1,2,3,4};
+
+   CONSTRAINTS
+            1: engine == off implies (door == open and motion == stop);
+            2: engine == on implies door == closed;
+            3: engine == on implies (motion == up || motion == down);
+            4: current_floor != selected_floor implies (engine == on and door == closed);
+            5: current_floor == selected_floor implies (engine == off and door == open);
+            6: current_floor < selected_floor implies motion == up;
+            7: current_floor > selected_floor implies motion == down;
+   INFERENCE
+            if (current_floor < selected_floor and motion == up) then eventually(current_floor == selected_floor);
+            if (current_floor > selected_floor and motion == down) then eventually(current_floor == selected_floor);
+   PROCESS
+       check({1});                                                  //inconsistencia                                                       
+       engine = off; door = open; motion = stop;                                                                                
+       current_floor = 0; selected_floor = 4; door = closed; engine = on; motion = down;     
+       check({2,3});                                                                       
+       wait (current_floor == selected_floor);                     //no terminante                                      
+       current_floor = 4; engine = off; door = open; motion = stop;                        
+       check({1,5});                                                                       
+
